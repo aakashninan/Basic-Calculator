@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern Calculator</title>
+    <style>
+        /* ------------------- */
+        /* --- 1. SETUP --- */
+        /* ------------------- */
+
+        /* Using CSS variables for an easy-to-change color theme */
+        :root {
+            --bg-color: #1e1e2d;
+            --calc-bg: #2b2d42;
+            --display-bg: #4f516d;
+            --btn-bg: #4f516d;
+            --btn-hover: #6a6d91;
+            --operator-bg: #d90368;
+            --operator-hover: #e5398b;
+            --equals-bg: #04e762;
+            --equals-hover: #36f780;
+            --text-color: #ffffff;
+            --btn-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            /* This centers the calculator on the page */
+            display: grid;
+            place-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        /* ------------------- */
+        /* --- 2. LAYOUT --- */
+        /* ------------------- */
+
+        .calculator {
+            background-color: var(--calc-bg);
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            width: 100%;
+            max-width: 350px;
+        }
+
+        .display {
+            background-color: var(--display-bg);
+            border-radius: 12px;
+            padding: 24px;
+            font-size: 2.5rem; /* Larger font for the display */
+            text-align: right;
+            margin-bottom: 20px;
+            overflow-x: auto; /* Allows scrolling if number is too long */
+            word-wrap: break-word;
+            min-height: 60px;
+        }
+
+        .buttons-grid {
+            display: grid;
+            /* Creates 4 equal columns */
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px; /* Space between buttons */
+        }
+
+        /* ------------------- */
+        /* --- 3. BUTTONS --- */
+        /* ------------------- */
+
+        .btn {
+            background-color: var(--btn-bg);
+            color: var(--text-color);
+            border: none;
+            border-radius: 12px;
+            padding: 20px;
+            font-size: 1.5rem;
+            cursor: pointer;
+            box-shadow: var(--btn-shadow);
+            transition: all 0.2s ease;
+        }
+
+        /* --- Button States --- */
+
+        .btn:hover {
+            background-color: var(--btn-hover);
+        }
+
+        .btn:active {
+            /* Creates the "press" effect */
+            transform: scale(0.95);
+            box-shadow: none;
+        }
+
+        /* --- Special Button Styles --- */
+
+        /* Makes a button span 2 columns */
+        .span-2 {
+            grid-column: span 2;
+        }
+        
+        /* Operator buttons (/, *, -, +) */
+        .operator {
+            background-color: var(--operator-bg);
+        }
+
+        .operator:hover {
+            background-color: var(--operator-hover);
+        }
+
+        /* Equals button */
+        .equals {
+            background-color: var(--equals-bg);
+            color: var(--calc-bg); /* Dark text for a light button */
+        }
+
+        .equals:hover {
+            background-color: var(--equals-hover);
+        }
+
+        /* Clear (AC) button */
+        .clear {
+            background-color: #e63946; /* A distinct red for "clear" */
+        }
+        .clear:hover {
+            background-color: #f15a65;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="calculator">
+        <div id="display" class="display">0</div>
+        
+        <div class="buttons-grid">
+            <button class="btn clear span-2" data-action="clear">AC</button>
+            <button class="btn" data-action="delete">DEL</button>
+            <button class="btn operator" data-value="/">&divide;</button>
+            
+            <button class="btn" data-value="7">7</button>
+            <button class="btn" data-value="8">8</button>
+            <button class="btn" data-value="9">9</button>
+            <button class="btn operator" data-value="*">&times;</button>
+            
+            <button class="btn" data-value="4">4</button>
+            <button class="btn" data-value="5">5</button>
+            <button class="btn" data-value="6">6</button>
+            <button class="btn operator" data-value="-">&minus;</button>
+            
+            <button class="btn" data-value="1">1</button>
+            <button class="btn" data-value="2">2</button>
+            <button class="btn" data-value="3">3</button>
+            <button class="btn operator" data-value="+">+</button>
+            
+            <button class="btn span-2" data-value="0">0</button>
+            <button class="btn" data-value=".">.</button>
+            <button class="btn equals" data-action="calculate">=</button>
+        </div>
+    </div>
+
+    <script>
+        // Get all the DOM elements we need
+        const calculator = document.querySelector('.calculator');
+        const buttons = calculator.querySelector('.buttons-grid');
+        const display = calculator.querySelector('#display');
+
+        // State variables to keep track of the calculation
+        let currentInput = '0';
+        let previousInput = '';
+        let operator = null;
+        let shouldResetDisplay = false; // Flag to reset display after operator
+
+        // --- Main Event Listener ---
+        // We use one listener on the parent container for efficiency
+        buttons.addEventListener('click', (event) => {
+            const target = event.target; // The button that was clicked
+            
+            // Ignore clicks on the grid gaps, not on a button
+            if (!target.matches('button')) {
+                return;
+            }
+
+            const value = target.dataset.value;
+            const action = target.dataset.action;
+
+            if (value) {
+                // If a number (0-9) or decimal (.) is pressed
+                handleInput(value);
+            } else if (action) {
+                // If an action (AC, DEL, =) is pressed
+                handleAction(action);
+            }
+            
+            // This logic handles clicks on operator buttons
+            if (target.classList.contains('operator')) {
+                handleOperator(value);
+            }
+
+            updateDisplay();
+        });
+
+        // --- Handler Functions ---
+
+        function handleInput(value) {
+            if (value === '.' && currentInput.includes('.')) {
+                // Prevent multiple decimals
+                return; 
+            }
+
+            // If an operator was just pressed or we're on '0', start new input
+            if (shouldResetDisplay || currentInput === '0') {
+                currentInput = value;
+                shouldResetDisplay = false; // Reset the flag
+            } else {
+                // Append the number
+                currentInput += value;
+            }
+        }
+
+        function handleOperator(nextOperator) {
+            // If there's already an operator and a previous number,
+            // calculate the result first
+            if (operator && previousInput !== '' && !shouldResetDisplay) {
+                calculate();
+            }
+
+            // Store the operator and move current input to previous input
+            operator = nextOperator;
+            previousInput = currentInput;
+            shouldResetDisplay = true; // Set flag to reset display on next number
+        }
+
+        function handleAction(action) {
+            switch (action) {
+                case 'clear':
+                    // Reset everything
+                    currentInput = '0';
+                    previousInput = '';
+                    operator = null;
+                    shouldResetDisplay = false; // Reset the flag
+                    break;
+                case 'delete':
+                    // If an operator was just pressed, do nothing
+                    // This prevents deleting the previous number
+                    if (shouldResetDisplay) {
+                        return;
+                    }
+                    
+                    // Remove the last character
+                    if (currentInput.length > 1) {
+                        currentInput = currentInput.slice(0, -1);
+                    } else {
+                        currentInput = '0'; // If only one digit, reset to '0'
+                    }
+                    break;
+                case 'calculate':
+                    // Perform the calculation
+                    calculate();
+                    shouldResetDisplay = true; // Allow new calc to start on next number
+                    break;
+            }
+        }
+
+        function calculate() {
+            if (operator === null || previousInput === '' || shouldResetDisplay) {
+                // Do nothing if there's not enough info or we just hit an operator
+                if (shouldResetDisplay) return;
+                return;
+            }
+
+            // Convert string inputs to numbers
+            const prev = parseFloat(previousInput);
+            const current = parseFloat(currentInput);
+
+            if (isNaN(prev) || isNaN(current)) {
+                return; // Exit if inputs are not valid numbers
+            }
+
+            let result;
+            switch (operator) {
+                case '+':
+                    result = prev + current;
+                    break;
+                case '-':
+                    result = prev - current;
+                    break;
+                case '*':
+                    result = prev * current;
+                    break;
+                case '/':
+                    if (current === 0) {
+                        // Handle division by zero
+                        result = 'Error'; 
+                    } else {
+                        result = prev / current;
+                    }
+                    break;
+                default:
+                    return;
+            }
+            
+            // Update state with the result
+            currentInput = result.toString();
+            operator = null;
+            previousInput = '';
+            // We set shouldResetDisplay in the 'calculate' action, not here
+        }
+
+        // --- Display Function ---
+
+        function updateDisplay() {
+            // Limits the display length to avoid overflow
+            if (currentInput.length > 12) {
+                display.innerText = parseFloat(currentInput).toExponential(5);
+            } else {
+                display.innerText = currentInput;
+            }
+        }
+        
+        // Initialize the display on load
+        updateDisplay();
+    </script>
+    
+</body>
+</html>
